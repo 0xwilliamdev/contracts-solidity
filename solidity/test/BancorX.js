@@ -94,23 +94,59 @@ contract('BancorX', async accounts => {
         assert.equal(await bancorX.reporters.call(accounts[3]), true)
     })
 
+    it('should allow the owner to set limits', async () => {
+        await bancorX.setMaxLockLimit(MAX_LOCK_LIMIT + 1)
+        await bancorX.setMaxReleaseLimit(MAX_RELEASE_LIMIT + 1)
+        await bancorX.setMinLimit(MIN_LIMIT + 1)
+        await bancorX.setLimitIncPerBlock(LIM_INC_PER_BLOCK + 1)
+        await bancorX.setMinRequiredReports(MIN_REQUIRED_REPORTS + 1)
+
+        let maxLockLimit = (await bancorX.maxLockLimit.call()).toString(10)
+        let maxReleaseLimit = (await bancorX.maxReleaseLimit.call()).toString(10)
+        let minLimit = (await bancorX.minLimit.call()).toString(10)
+        let limitIncPerBlock = (await bancorX.limitIncPerBlock.call()).toString(10)
+        let minRequiredReports = (await bancorX.minRequiredReports.call()).toString(10)
+
+        assert.equal(maxLockLimit, MAX_LOCK_LIMIT + 1)
+        assert.equal(maxReleaseLimit, MAX_RELEASE_LIMIT + 1)
+        assert.equal(minLimit, MIN_LIMIT + 1)
+        assert.equal(limitIncPerBlock, LIM_INC_PER_BLOCK + 1)
+        assert.equal(minRequiredReports, MIN_REQUIRED_REPORTS + 1)
+
+        await bancorX.setMaxLockLimit(MAX_LOCK_LIMIT)
+        await bancorX.setMaxReleaseLimit(MAX_RELEASE_LIMIT)
+        await bancorX.setMinLimit(MIN_LIMIT)
+        await bancorX.setLimitIncPerBlock(LIM_INC_PER_BLOCK)
+        await bancorX.setMinRequiredReports(MIN_REQUIRED_REPORTS)
+    })
+
+    it('should not allow a non-owner to set limits', async () => {
+        await utils.catchRevert(bancorX.setMaxLockLimit(MAX_LOCK_LIMIT + 1, {from: accounts[1]}))
+        await utils.catchRevert(bancorX.setMaxReleaseLimit(MAX_RELEASE_LIMIT + 1, {from: accounts[1]}))
+        await utils.catchRevert(bancorX.setMinLimit(MIN_LIMIT + 1, {from: accounts[1]}))
+        await utils.catchRevert(bancorX.setLimitIncPerBlock(LIM_INC_PER_BLOCK + 1, {from: accounts[1]}))
+        await utils.catchRevert(bancorX.setMinRequiredReports(MIN_REQUIRED_REPORTS + 1, {from: accounts[1]}))
+
+        let maxLockLimit = (await bancorX.maxLockLimit.call()).toString(10)
+        let maxReleaseLimit = (await bancorX.maxReleaseLimit.call()).toString(10)
+        let minLimit = (await bancorX.minLimit.call()).toString(10)
+        let limitIncPerBlock = (await bancorX.limitIncPerBlock.call()).toString(10)
+        let minRequiredReports = (await bancorX.minRequiredReports.call()).toString(10)
+
+        assert.equal(maxLockLimit, MAX_LOCK_LIMIT)
+        assert.equal(maxReleaseLimit, MAX_RELEASE_LIMIT)
+        assert.equal(minLimit, MIN_LIMIT)
+        assert.equal(limitIncPerBlock, LIM_INC_PER_BLOCK)
+        assert.equal(minRequiredReports, MIN_REQUIRED_REPORTS)
+    })
+
     it('should not be able to lock above or below the max/min limit', async () => {
         let amountAboveLimit = web3Utils.toWei('1001', 'ether')
         let amountBelowLimit = web3Utils.toWei('0.5', 'ether')
 
-        try {
-            await bancorX.xTransfer(EOS_BLOCKCHAIN, eosAddress, amountAboveLimit)
-            assert(false, "didn't throw")
-        } catch(error) {
-            utils.ensureException(error)
-        }
+        await utils.catchRevert(bancorX.xTransfer(EOS_BLOCKCHAIN, eosAddress, amountAboveLimit))
 
-        try {
-            await bancorX.xTransfer(EOS_BLOCKCHAIN, eosAddress, amountBelowLimit)
-            assert(false, "didn't throw")
-        } catch(error) {
-            utils.ensureException(error)
-        }
+        await utils.catchRevert(bancorX.xTransfer(EOS_BLOCKCHAIN, eosAddress, amountBelowLimit))
     })
 
     it('should emit an event when successfuly locking bnt', async () => {
@@ -151,19 +187,14 @@ contract('BancorX', async accounts => {
             0,
             { from: accounts[1] }
         )
-        try {
-            await bancorX.reportTx(
-                EOS_BLOCKCHAIN,
-                randomTxId,
-                accounts[0],
-                amountToSend,
-                0,
-                { from: accounts[1] }
-            )
-            assert(false, "didn't throw")
-        } catch(error) {
-            utils.ensureException(error)
-        }
+        await utils.catchRevert(bancorX.reportTx(
+            EOS_BLOCKCHAIN,
+            randomTxId,
+            accounts[0],
+            amountToSend,
+            0,
+            { from: accounts[1] }
+        ))
     })
 
     it('should not allow two reporters to give conflicting transaction details', async () => {
@@ -179,19 +210,14 @@ contract('BancorX', async accounts => {
             { from: accounts[1] }
         )
 
-        try {
-            await bancorX.reportTx(
-                EOS_BLOCKCHAIN,
-                randomTxId,
-                accounts[1],
-                amountToSend,
-                0,
-                { from: accounts[1] }
-            )
-            assert(false, "didn't throw")
-        } catch(error) {
-            utils.ensureException(error)
-        }
+        await utils.catchRevert(bancorX.reportTx(
+            EOS_BLOCKCHAIN,
+            randomTxId,
+            accounts[1],
+            amountToSend,
+            0,
+            { from: accounts[1] }
+        ))
     })
 
     it('should not be able to release above or below the max/min limit', async () => {
@@ -199,72 +225,48 @@ contract('BancorX', async accounts => {
         let amountBelowLimit = web3Utils.toWei('0.5', 'ether')
         let randomTxId = getRandomTxId()
 
-        try {
-            await reportAndRelease(accounts[0], eosAddress, amountAboveLimit, randomTxId, EOS_BLOCKCHAIN)
-            assert(false, "didn't throw")
-        } catch(error) {
-            utils.ensureException(error)
-        }
+        await utils.catchRevert(reportAndRelease(accounts[0], eosAddress, amountAboveLimit, randomTxId, EOS_BLOCKCHAIN))
 
-        try {
-            await reportAndRelease(accounts[0], eosAddress, amountBelowLimit, randomTxId, EOS_BLOCKCHAIN)
-            assert(false, "didn't throw")
-        } catch(error) {
-            utils.ensureException(error)
-        }
+        await utils.catchRevert(reportAndRelease(accounts[0], eosAddress, amountBelowLimit, randomTxId, EOS_BLOCKCHAIN))
     })
 
     it('should only allow reporters to report', async () => {
         let randomTxId = getRandomTxId()
         let amountToSend = (web3Utils.toWei('1', 'ether'))
-        try {
-            await bancorX.reportTx(
-                EOS_BLOCKCHAIN,
-                randomTxId,
-                accounts[0],
-                amountToSend,
-                0,
-                { from: accounts[4] } // not reporter
-            )
-        } catch(error) {
-            utils.ensureException(error)
-        }
+        await utils.catchRevert(bancorX.reportTx(
+            EOS_BLOCKCHAIN,
+            randomTxId,
+            accounts[0],
+            amountToSend,
+            0,
+            { from: accounts[4] } // not reporter
+        ))
     })
 
     it('shouldnt allow reports when disabled', async () => {
         await bancorX.enableReporting(false)
         let amountToSend = (web3Utils.toWei('1', 'ether'))
         let randomTxId = getRandomTxId()        
-        try {
-            await bancorX.reportTx(
-                EOS_BLOCKCHAIN,
-                randomTxId,
-                accounts[0],
-                amountToSend,
-                0,
-                { from: accounts[1] }
-            )
-            assert(false, "didn't throw")
-        } catch(error) {
-            utils.ensureException(error)
-            await bancorX.enableReporting(true)
-        }
+        await utils.catchRevert(bancorX.reportTx(
+            EOS_BLOCKCHAIN,
+            randomTxId,
+            accounts[0],
+            amountToSend,
+            0,
+            { from: accounts[1] }
+        ))
+        await bancorX.enableReporting(true)
     })
 
     it('shouldnt allow xTransfers when disabled', async () => {
         await bancorX.enableXTransfers(false)
         let amountToSend = (web3Utils.toWei('1', 'ether'))
-        try {
-            await bancorX.xTransfer(
-                EOS_BLOCKCHAIN,
-                eosAddress,
-                amountToSend
-            )
-            assert(false, "didn't throw")
-        } catch(error) {
-            utils.ensureException(error)
-            await bancorX.enableXTransfers(true)
-        }
+        await utils.catchRevert(bancorX.xTransfer(
+            EOS_BLOCKCHAIN,
+            eosAddress,
+            amountToSend
+        ))
+        await bancorX.enableXTransfers(true)
     })
 
     it('Gas Test', async () => {
