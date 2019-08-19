@@ -8,10 +8,10 @@ from decimal import getcontext
 getcontext().prec = 80 # 78 digits for a maximum of 2^256-1, and 2 more digits for after the decimal point
 
 
-def formulaTest(supply, balance1, weight1, balance2, weight2, amount):
-    amount1 = FormulaSolidityPort.calculateFundReturn(supply, balance1, weight1 + weight2, amount)
-    amount2 = FormulaSolidityPort.calculateFundReturn(supply, balance2, weight1 + weight2, amount)
-    amount3 = FormulaSolidityPort.calculateSaleReturn(supply + amount, balance1 + amount1, weight1, amount)
+def formulaTest(supply, balance1, weight1, balance2, weight2, amount0):
+    amount1 = FormulaSolidityPort.calculateFundReturn(supply, balance1, weight1 + weight2, amount0)
+    amount2 = FormulaSolidityPort.calculateFundReturn(supply, balance2, weight1 + weight2, amount0)
+    amount3 = FormulaSolidityPort.calculateSaleReturn(supply + amount0, balance1 + amount1, weight1, amount0)
     amount4 = FormulaSolidityPort.calculatePurchaseReturn(supply, balance1 + amount1 - amount3, weight1, amount3 - amount1)
     amount5 = FormulaSolidityPort.calculateSaleReturn(supply + amount4, balance2 + amount2, weight2, amount4)
     before, after = amount2, amount5
@@ -22,7 +22,12 @@ def formulaTest(supply, balance1, weight1, balance2, weight2, amount):
         error.append('weight1  = {}'.format(weight1))
         error.append('balance2 = {}'.format(balance2))
         error.append('weight2  = {}'.format(weight2))
-        error.append('amount   = {}'.format(amount))
+        error.append('amount0  = {}'.format(amount0))
+        error.append('amount1  = {}'.format(amount1))
+        error.append('amount2  = {}'.format(amount2))
+        error.append('amount3  = {}'.format(amount3))
+        error.append('amount4  = {}'.format(amount4))
+        error.append('amount5  = {}'.format(amount5))
         error.append('before   = {}'.format(before))
         error.append('after    = {}'.format(after))
         raise BaseException('\n'.join(error))
@@ -44,9 +49,9 @@ for n in range(size):
     weight1 = random.randrange(1, 1000000)
     balance2 = random.randrange(1, 10 ** 23)
     weight2 = random.randrange(1, 1000000)
-    amount = random.randrange(1, supply * 10)
+    amount0 = random.randrange(1, supply * 10)
     try:
-        accuracy = formulaTest(supply, balance1, weight1, balance2, weight2, amount)
+        accuracy = formulaTest(supply, balance1, weight1, balance2, weight2, amount0)
         worstAccuracy = min(worstAccuracy, accuracy)
     except Exception as error:
         accuracy = 0
