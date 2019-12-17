@@ -134,6 +134,16 @@ contract('BancorConverterRegistry', function(accounts) {
         await test(converterRegistry.addConverter, converter7, 'Added');
     });
 
+    it('function getLiquidityPoolByReserveConfig', async function() {
+        assert.equal(await converterRegistry.getLiquidityPoolByReserveConfig([etherToken .address                     ], [500000        ]), utils.zeroAddress );
+        assert.equal(await converterRegistry.getLiquidityPoolByReserveConfig([smartToken4.address, smartToken1.address], [500000, 500000]), converter2.address);
+        assert.equal(await converterRegistry.getLiquidityPoolByReserveConfig([smartToken6.address, smartToken1.address], [500000, 500000]), converter3.address);
+        assert.equal(await converterRegistry.getLiquidityPoolByReserveConfig([smartToken8.address, smartToken1.address], [500000, 500000]), converter4.address);
+        assert.equal(await converterRegistry.getLiquidityPoolByReserveConfig([smartTokenA.address, smartToken1.address], [500000, 500000]), converter5.address);
+        assert.equal(await converterRegistry.getLiquidityPoolByReserveConfig([smartTokenC.address, smartToken1.address], [500000, 500000]), converter6.address);
+        assert.equal(await converterRegistry.getLiquidityPoolByReserveConfig([smartTokenE.address, smartToken2.address], [500000, 500000]), converter7.address);
+    });
+
     it('function removeBancorConverter', async function() {
         await test(converterRegistry.removeConverter, converter1, 'Removed');
         await test(converterRegistry.removeConverter, converter2, 'Removed');
@@ -142,6 +152,13 @@ contract('BancorConverterRegistry', function(accounts) {
         await test(converterRegistry.removeConverter, converter5, 'Removed');
         await test(converterRegistry.removeConverter, converter6, 'Removed');
         await test(converterRegistry.removeConverter, converter7, 'Removed');
+    });
+
+    it('should return a list of converters for a list of smart tokens', async () => {
+        const tokens = [smartToken1.address, smartToken2.address, smartToken3.address];
+        const expected = [converter1.address, converter2.address, converter3.address];
+        const actual = await converterRegistry.getConvertersBySmartTokens(tokens);
+        assert.deepEqual(actual, expected);
     });
 });
 
