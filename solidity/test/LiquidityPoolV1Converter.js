@@ -137,7 +137,7 @@ describe('LiquidityPoolV1Converter', () => {
         bancorNetwork = await BancorNetwork.new(contractRegistry.address);
         await contractRegistry.registerAddress(registry.BANCOR_NETWORK, bancorNetwork.address);
 
-        upgrader = await ConverterUpgrader.new(contractRegistry.address, ZERO_ADDRESS);
+        upgrader = await ConverterUpgrader.new(contractRegistry.address);
         await contractRegistry.registerAddress(registry.CONVERTER_UPGRADER, upgrader.address);
 
         const token = await DSToken.new('Token1', 'TKN1', 2);
@@ -789,6 +789,10 @@ describe('LiquidityPoolV1Converter', () => {
             const prevAverageRateUpdateTime = await converter.prevAverageRateUpdateTime.call();
             return prevAverageRateUpdateTime;
         };
+
+        it('should revert when requesting the average rate for a non reserve token', async () => {
+            await expectRevert(converter.recentAverageRate.call(accounts[7]), 'ERR_INVALID_RESERVE');
+        });
 
         it('should be initially equal to the current rate', async () => {
             const averageRate = await getAverageRate(ETH_RESERVE_ADDRESS);
