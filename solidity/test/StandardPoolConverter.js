@@ -13,7 +13,7 @@ const StandardPoolConverter = contract.fromArtifact('TestStandardPoolConverter')
 const StandardPoolConverterFactory = contract.fromArtifact('StandardPoolConverterFactory');
 const DSToken = contract.fromArtifact('DSToken');
 const ContractRegistry = contract.fromArtifact('ContractRegistry');
-const ERC20Token = contract.fromArtifact('ERC20Token');
+const TestStandardToken = contract.fromArtifact('TestStandardToken');
 const TestNonStandardToken = contract.fromArtifact('TestNonStandardToken');
 const ConverterFactory = contract.fromArtifact('ConverterFactory');
 const ConverterUpgrader = contract.fromArtifact('ConverterUpgrader');
@@ -103,6 +103,13 @@ describe('StandardPoolConverter', () => {
         return dm.div.negative !== 0 ? dm.div.isubn(1) : dm.div.iaddn(1);
     };
 
+    const expectAlmostEqual = (amount1, amount2, maxError) => {
+        if (!amount1.eq(amount2)) {
+            const error = Decimal(amount1.toString()).div(amount2.toString()).sub(1).abs();
+            expect(error.lte(maxError)).to.be.true(`error = ${error.toFixed(maxError.length)}`);
+        }
+    };
+
     let now;
     let bancorNetwork;
     let token;
@@ -136,7 +143,7 @@ describe('StandardPoolConverter', () => {
         const token = await DSToken.new('Token1', 'TKN1', 2);
         tokenAddress = token.address;
 
-        reserveToken = await ERC20Token.new('ERC Token 1', 'ERC1', 18, 1000000000);
+        reserveToken = await TestStandardToken.new('ERC Token 1', 'ERC1', 18, 1000000000);
         reserveToken2 = await TestNonStandardToken.new('ERC Token 2', 'ERC2', 18, 2000000000);
     });
 
@@ -221,6 +228,65 @@ describe('StandardPoolConverter', () => {
     it('verifies function removeLiquidity when the reserves tokens are passed in the opposite order', async () => {
         await removeLiquidityTest(100, [reserveToken2, reserveToken]);
     });
+
+    for (const amount of [0, 500, 1234, 5678, 9999, 12345, 98765]) {
+        for (const fee of [0, 1000, 2000, 3000, 6000, 9999, 12345]) {
+            it(`verifies function sourceAmountAndFee(${amount}) when fee = ${fee}`, async () => {
+                const converter = await initConverter(true, true, 1000000);
+                await converter.setConversionFee(fee);
+
+                const targetAmountAndFee = await converter.targetAmountAndFee.call(
+                    getReserve1Address(true),
+                    reserveToken2.address,
+                    amount
+                );
+
+                const sourceAmountAndFee = await converter.sourceAmountAndFee.call(
+                    getReserve1Address(true),
+                    reserveToken2.address,
+                    targetAmountAndFee[0]
+                );
+
+                const targetAmountAndFee2 = await converter.targetAmountAndFee.call(
+                    getReserve1Address(true),
+                    reserveToken2.address,
+                    sourceAmountAndFee[0]
+                );
+
+                expectAlmostEqual(sourceAmountAndFee[0], new BN(amount), '0.0014');
+                expect(sourceAmountAndFee[1]).to.be.bignumber.gte(targetAmountAndFee[1]);
+                expect(sourceAmountAndFee[1]).to.be.bignumber.lte(targetAmountAndFee[1].addn(1));
+                expect(targetAmountAndFee2[0]).to.be.bignumber.equal(targetAmountAndFee[0]);
+                expect(targetAmountAndFee2[1]).to.be.bignumber.equal(sourceAmountAndFee[1]);
+            });
+        }
+    }
+
+    for (const amount of [0, 500, 1234, 5678, 7890]) {
+        for (const fee of [0, 1000, 2000, 3456, 6789]) {
+            it(`verifies function sourceAmountAndFee(${amount}) when fee = ${fee}`, async () => {
+                const converter = await initConverter(true, true, 1000000);
+                await converter.setConversionFee(fee);
+
+                const sourceAmountAndFee = await converter.sourceAmountAndFee.call(
+                    getReserve1Address(true),
+                    reserveToken2.address,
+                    amount
+                );
+
+                const targetAmountAndFee = await converter.targetAmountAndFee.call(
+                    getReserve1Address(true),
+                    reserveToken2.address,
+                    sourceAmountAndFee[0]
+                );
+
+                expectAlmostEqual(targetAmountAndFee[0], new BN(amount), '0.002');
+                expect(targetAmountAndFee[0]).to.be.bignumber.gte(new BN(amount));
+                expect(targetAmountAndFee[1]).to.be.bignumber.gte(sourceAmountAndFee[1]);
+                expect(targetAmountAndFee[1]).to.be.bignumber.lte(sourceAmountAndFee[1].addn(1));
+            });
+        }
+    }
 
     for (let isETHReserve = 0; isETHReserve < 2; isETHReserve++) {
         describe(`${isETHReserve === 0 ? '(with ERC20 reserves)' : '(with ETH reserve)'}:`, () => {
@@ -657,8 +723,8 @@ describe('StandardPoolConverter', () => {
         beforeEach(async () => {
             const token = await DSToken.new('Token', 'TKN', 0);
             converter = await StandardPoolConverter.new(token.address, contractRegistry.address, 0);
-            reserveToken1 = await ERC20Token.new('ERC Token 1', 'ERC1', 18, 1000000000);
-            reserveToken2 = await ERC20Token.new('ERC Token 2', 'ERC2', 18, 1000000000);
+            reserveToken1 = await TestStandardToken.new('ERC Token 1', 'ERC1', 18, 1000000000);
+            reserveToken2 = await TestStandardToken.new('ERC Token 2', 'ERC2', 18, 1000000000);
             await converter.addReserve(reserveToken1.address, 500000);
             await converter.addReserve(reserveToken2.address, 500000);
             await token.transferOwnership(converter.address);
@@ -698,8 +764,8 @@ describe('StandardPoolConverter', () => {
                 it(`(amounts = ${amounts}, percents = ${percents})`, async () => {
                     const token = await DSToken.new('Token', 'TKN', 0);
                     const converter = await StandardPoolConverter.new(token.address, contractRegistry.address, 0);
-                    const reserveToken1 = await ERC20Token.new('ERC Token 1', 'ERC1', 18, 1000000000);
-                    const reserveToken2 = await ERC20Token.new('ERC Token 2', 'ERC2', 18, 1000000000);
+                    const reserveToken1 = await TestStandardToken.new('ERC Token 1', 'ERC1', 18, 1000000000);
+                    const reserveToken2 = await TestStandardToken.new('ERC Token 2', 'ERC2', 18, 1000000000);
                     await converter.addReserve(reserveToken1.address, 500000);
                     await converter.addReserve(reserveToken2.address, 500000);
                     await token.transferOwnership(converter.address);
@@ -945,8 +1011,8 @@ describe('StandardPoolConverter', () => {
             const converter = await StandardPoolConverter.new(poolToken.address, contractRegistry.address, 0);
 
             const reserveTokens = [
-                (await ERC20Token.new('name', 'symbol', 0, MAX_UINT256)).address,
-                hasETH ? ETH_RESERVE_ADDRESS : (await ERC20Token.new('name', 'symbol', 0, MAX_UINT256)).address
+                (await TestStandardToken.new('name', 'symbol', 0, MAX_UINT256)).address,
+                hasETH ? ETH_RESERVE_ADDRESS : (await TestStandardToken.new('name', 'symbol', 0, MAX_UINT256)).address
             ];
 
             for (const reserveToken of reserveTokens) {
@@ -964,7 +1030,7 @@ describe('StandardPoolConverter', () => {
                 return;
             }
 
-            const token = await ERC20Token.at(reserveToken);
+            const token = await TestStandardToken.at(reserveToken);
             return token.approve(converter.address, amount);
         };
 
@@ -973,7 +1039,7 @@ describe('StandardPoolConverter', () => {
                 return new BN(0);
             }
 
-            const token = await ERC20Token.at(reserveToken);
+            const token = await TestStandardToken.at(reserveToken);
             return token.allowance.call(sender, converter.address);
         };
 
@@ -982,7 +1048,7 @@ describe('StandardPoolConverter', () => {
                 return balance.current(converter.address);
             }
 
-            const token = await ERC20Token.at(reserveToken);
+            const token = await TestStandardToken.at(reserveToken);
             return await token.balanceOf.call(converter.address);
         };
 
